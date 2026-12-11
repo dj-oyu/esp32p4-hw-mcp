@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+dist/
+build/
+*.pdf
+*.log
+sdkconfig
+sdkconfig.old
+/esp32p4-hw-mcp
+/esp32p4-hw-mcp.exe
+/p4-corpus.json.gz

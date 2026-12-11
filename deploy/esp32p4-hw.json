@@ -1,0 +1,8 @@
+{
+  "name": "esp32p4-hw",
+  "enabled": true,
+  "transport": "stdio",
+  "command": "/usr/local/libexec/esp32p4-hw-mcp",
+  "args": [],
+  "ttl_sec": 30
+}

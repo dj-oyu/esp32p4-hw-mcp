@@ -1,0 +1,20 @@
+name: Verify
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  go-and-stdio:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: go test ./...
+      - run: go build -trimpath -o dist/esp32p4-hw-mcp .
+      - run: python -m pip install .
+      - run: ESP32P4_MCP_TEST_BIN="$PWD/dist/esp32p4-hw-mcp" python tools/test_stdio.py
+      - run: GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -o dist/esp32p4-hw-mcp-linux-arm64 .

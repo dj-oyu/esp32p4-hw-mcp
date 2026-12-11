@@ -1,0 +1,11 @@
+{
+  "trm_sha256": "450106914993dba38d84fb2717c2ba75380d5fa2885dcd08fd62479d3c3aec59",
+  "binutils": "GNU assembler (crosstool-NG esp-16.1.0_20260609) 2.46",
+  "arch": "rv32imafc_zicsr_zifencei_xespv2p2_xesploop1p0",
+  "method": "One generated operand tuple per TRM instruction, comparing defined bits only.",
+  "total": 355,
+  "mismatches": [],
+  "rejected_samples": [],
+  "unresolved_samples": [],
+  "matching_samples": 355
+}

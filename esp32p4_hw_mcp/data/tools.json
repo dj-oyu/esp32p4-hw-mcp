@@ -1,0 +1,476 @@
+[
+  {
+    "name": "knowledge_routes",
+    "description": "List P4 data sources, coverage and optional local dependencies.",
+    "inputSchema": {
+      "properties": {
+        "include_counts": {
+          "default": true,
+          "title": "Include Counts",
+          "type": "boolean"
+        }
+      },
+      "title": "knowledge_routesArguments",
+      "type": "object"
+    }
+  },
+  {
+    "name": "get_instruction",
+    "description": "Look up an Xespv2p2 instruction by mnemonic, with syntax, register stages and encoding fields.",
+    "inputSchema": {
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "include_manual_text": {
+          "default": false,
+          "title": "Include Manual Text",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "get_instructionArguments",
+      "type": "object"
+    }
+  },
+  {
+    "name": "list_instructions",
+    "description": "List PIE mnemonics by prefix. Offset and limit paginate the result in TRM order.",
+    "inputSchema": {
+      "properties": {
+        "prefix": {
+          "default": "",
+          "title": "Prefix",
+          "type": "string"
+        },
+        "limit": {
+          "default": 50,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "offset": {
+          "default": 0,
+          "title": "Offset",
+          "type": "integer"
+        }
+      },
+      "title": "list_instructionsArguments",
+      "type": "object"
+    }
+  },
+  {
+    "name": "instruction_pipeline",
+    "description": "Return read and write stage numbers from the P4 instruction schedule.",
+    "inputSchema": {
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "instruction_pipelineArguments",
+      "type": "object"
+    }
+  },
+  {
+    "name": "analyze_sequence",
+    "description": "Estimate straight-line RAW register stalls from P4 TRM §4.6.1 and per-instruction schedules.",
+    "inputSchema": {
+      "properties": {
+        "instructions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Instructions",
+          "type": "array"
+        },
+        "include_pairs": {
+          "default": true,
+          "title": "Include Pairs",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "instructions"
+      ],
+      "title": "analyze_sequenceArguments",
+      "type": "object"
+    }
+  },
+  {
+    "name": "get_register",
+    "description": "Find a PIE register, HP CSR or media MMIO register. A _REG suffix is optional.",
+    "inputSchema": {
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "include_base_guess": {
+          "default": true,
+          "title": "Include Base Guess",
+          "type": "boolean"
+        },
+        "limit": {
+          "default": 20,
+          "title": "Limit",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "get_registerArguments",
+      "type": "object"
+    }
+  },
+  {
+    "name": "list_registers",
+    "description": "List PIE, HP CSR and media registers by name prefix, TRM chapter, section, or hardware block.",
+    "inputSchema": {
+      "properties": {
+        "prefix": {
+          "default": "",
+          "title": "Prefix",
+          "type": "string"
+        },
+        "chapter": {
+          "default": 0,
+          "title": "Chapter",
+          "type": "integer"
+        },
+        "section": {
+          "default": "",
+          "title": "Section",
+          "type": "string"
+        },
+        "group": {
+          "default": "",
+          "title": "Group",
+          "type": "string"
+        },
+        "limit": {
+          "default": 50,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "offset": {
+          "default": 0,
+          "title": "Offset",
+          "type": "integer"
+        }
+      },
+      "title": "list_registersArguments",
+      "type": "object"
+    }
+  },
+  {
+    "name": "list_peripherals",
+    "description": "List P4 module boundary addresses as printed in Table 9.3-2.",
+    "inputSchema": {
+      "properties": {
+        "target": {
+          "default": "",
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "title": "list_peripheralsArguments",
+      "type": "object"
+    }
+  },
+  {
+    "name": "list_media_blocks",
+    "description": "List PPA, codecs, ISP, camera, display and media DMA blocks with TRM chapters.",
+    "inputSchema": {
+      "properties": {},
+      "title": "list_media_blocksArguments",
+      "type": "object"
+    }
+  },
+  {
+    "name": "get_media_block",
+    "description": "Get media capabilities, address ranges and chapter sections. Topic filters section titles, for example SRM.",
+    "inputSchema": {
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "topic": {
+          "default": "",
+          "title": "Topic",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "get_media_blockArguments",
+      "type": "object"
+    }
+  },
+  {
+    "name": "search_manual",
+    "description": "Search the local pinned TRM for all query terms, ranking exact phrases first.",
+    "inputSchema": {
+      "properties": {
+        "query": {
+          "title": "Query",
+          "type": "string"
+        },
+        "limit": {
+          "default": 10,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "context_chars": {
+          "default": 160,
+          "title": "Context Chars",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "title": "search_manualArguments",
+      "type": "object"
+    }
+  },
+  {
+    "name": "get_page",
+    "description": "Read one printed page from the optional local TRM.",
+    "inputSchema": {
+      "properties": {
+        "page": {
+          "title": "Page",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "page"
+      ],
+      "title": "get_pageArguments",
+      "type": "object"
+    }
+  },
+  {
+    "name": "toolchain_status",
+    "description": "Report installed Espressif RISC-V binutils after a P4 PIE probe.",
+    "inputSchema": {
+      "properties": {},
+      "title": "toolchain_statusArguments",
+      "type": "object"
+    }
+  },
+  {
+    "name": "check_asm",
+    "description": "Assemble P4 instructions, with optional expected hexadecimal or numeric words.",
+    "inputSchema": {
+      "properties": {
+        "snippet": {
+          "title": "Snippet",
+          "type": "string"
+        },
+        "expected_words": {
+          "anyOf": [
+            {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected Words"
+        }
+      },
+      "required": [
+        "snippet"
+      ],
+      "title": "check_asmArguments",
+      "type": "object"
+    }
+  },
+  {
+    "name": "decode_instruction",
+    "description": "Disassemble one 16-bit or 32-bit RISC-V instruction word on the P4 architecture.",
+    "inputSchema": {
+      "properties": {
+        "word": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Word"
+        }
+      },
+      "required": [
+        "word"
+      ],
+      "title": "decode_instructionArguments",
+      "type": "object"
+    }
+  },
+  {
+    "name": "instruction_encoding",
+    "description": "Compare TRM fixed and operand bits with binutils for a mnemonic and optional concrete assembly.",
+    "inputSchema": {
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "assembly": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Assembly"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "instruction_encodingArguments",
+      "type": "object"
+    }
+  },
+  {
+    "name": "manual_errata",
+    "description": "List reproduced instruction-format discrepancies and inconsistent P4 TRM address ranges.",
+    "inputSchema": {
+      "properties": {
+        "instruction": {
+          "default": "",
+          "title": "Instruction",
+          "type": "string"
+        }
+      },
+      "title": "manual_errataArguments",
+      "type": "object"
+    }
+  },
+  {
+    "name": "measured_timing",
+    "description": "Report the availability of P4 hardware cycle measurements.",
+    "inputSchema": {
+      "properties": {
+        "instruction": {
+          "default": "",
+          "title": "Instruction",
+          "type": "string"
+        }
+      },
+      "title": "measured_timingArguments",
+      "type": "object"
+    }
+  },
+  {
+    "name": "example_measured_semantics",
+    "description": "Report the availability of P4 hardware semantics measurements.",
+    "inputSchema": {
+      "properties": {
+        "instruction": {
+          "default": "",
+          "title": "Instruction",
+          "type": "string"
+        }
+      },
+      "title": "example_measured_semanticsArguments",
+      "type": "object"
+    }
+  },
+  {
+    "name": "measured_costs",
+    "description": "Report the availability of P4 hardware cost measurements.",
+    "inputSchema": {
+      "properties": {
+        "section": {
+          "default": "",
+          "title": "Section",
+          "type": "string"
+        },
+        "query": {
+          "default": "",
+          "title": "Query",
+          "type": "string"
+        }
+      },
+      "title": "measured_costsArguments",
+      "type": "object"
+    }
+  },
+  {
+    "name": "pie_cost_estimate",
+    "description": "Report the availability of the calibrated P4 cost estimate.",
+    "inputSchema": {
+      "properties": {
+        "blocks": {
+          "title": "Blocks",
+          "type": "integer"
+        },
+        "instructions_per_block": {
+          "title": "Instructions Per Block",
+          "type": "number"
+        },
+        "stores_per_block": {
+          "default": 0,
+          "title": "Stores Per Block",
+          "type": "number"
+        },
+        "stalls_per_block": {
+          "default": 0,
+          "title": "Stalls Per Block",
+          "type": "number"
+        },
+        "runs": {
+          "default": 1,
+          "title": "Runs",
+          "type": "integer"
+        },
+        "cycles_outside_loop_per_run": {
+          "default": 0,
+          "title": "Cycles Outside Loop Per Run",
+          "type": "number"
+        },
+        "divisions_in_row_setup": {
+          "default": 0,
+          "title": "Divisions In Row Setup",
+          "type": "number"
+        }
+      },
+      "required": [
+        "blocks",
+        "instructions_per_block"
+      ],
+      "title": "pie_cost_estimateArguments",
+      "type": "object"
+    }
+  }
+]

@@ -1,0 +1,22 @@
+[build-system]
+requires = ["hatchling>=1.21"]
+build-backend = "hatchling.build"
+
+[project]
+name = "esp32p4-hw-mcp"
+version = "0.1.0"
+description = "ESP32-P4 Xespv2p2 instruction, register, pipeline and encoding reference over MCP"
+readme = "README.md"
+license = "LicenseRef-Proprietary"
+license-files = ["NOTICE.md"]
+requires-python = ">=3.10"
+dependencies = ["mcp>=2.0,<3"]
+
+[project.optional-dependencies]
+corpus = ["pymupdf>=1.26,<2"]
+
+[project.urls]
+Homepage = "https://github.com/dj-oyu/esp32p4-hw-mcp"
+
+[project.scripts]
+esp32p4-hw-mcp = "esp32p4_hw_mcp.server:main"
