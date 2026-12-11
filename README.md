@@ -25,7 +25,7 @@ MCPクライアントは、stdioサーバーとしてバイナリの絶対パス
 
 ## mcp-node-agent で常駐
 
-[設定例](deploy/esp32p4-hw.json)をノードエージェントの conf.d に置きます。バイナリは設定の command に記載したパスへ配置します。TRMコーパスとP4 binutilsを使う場合は、env に ESP32P4_TRM_CORPUS と ESP32P4_TOOLCHAIN_BIN の絶対パスを指定します。
+[設定例](deploy/esp32p4-hw.json)をノードエージェントの conf.d に置きます。バイナリは設定の command に記載したパスへ配置します。TRMコーパスとP4 binutilsを使う場合は、env に ESP32P4_TRM_CORPUS と ESP32P4_TOOLCHAIN_BIN の絶対パスを指定します。Espressif crosstool-NG 16.1.0では、Xespv2p2用バックエンドの as-xespv2p2 と objdump-xespv2p2 を、それぞれ riscv32-esp-elf-as と riscv32-esp-elf-objdump の名前で配置する構成でも動作します。
 
 ## 検索と照合
 
@@ -40,7 +40,7 @@ MCPクライアントは、stdioサーバーとしてバイナリの絶対パス
 
 メディア系は **PPA、JPEG、H.264、ISP、LCD_CAM、MIPI CSI、MIPI DSI、VDMA、2D-DMA** の9ブロックを収録しています。CSI/DSIブリッジのベースは、固定リビジョンのESP-IDFヘッダーまで辿れます。レジスタ表のビットフィールドを確認するときは、応答の `detail_citation` からTRMの詳細ページを参照できます。
 
-PIE命令の索引・メディア検索はバイナリ単体で動作します。TRM本文の `search_manual`、`get_page`、`get_instruction(..., include_manual_text=true)` を使う場合は、ローカルで生成したコーパスを `ESP32P4_TRM_CORPUS` に設定します。Popplerの `pdftotext` が使える場合は、代わりに固定版PDFのパスを `ESP32P4_TRM_PDF` に指定できます。PDFと全文コーパスは配布物に含まれません。[Espressifのハードウェア資料](https://docs.espressif.com/projects/esp-idf/en/v6.0/esp32p4/hw-reference/index.html)
+PIE命令の索引・メディア検索はバイナリ単体で動作します。TRM本文の `search_manual`、`get_page`、`get_instruction(..., include_manual_text=true)` を使う場合は、ローカルで生成したコーパスを `ESP32P4_TRM_CORPUS` に設定します。圧縮コーパスは問い合わせ時にページ単位で読み、本文全体を常駐させません。Popplerの `pdftotext` が使える場合は、代わりに固定版PDFのパスを `ESP32P4_TRM_PDF` に指定できます。PDFと全文コーパスは配布物に含まれません。[Espressifのハードウェア資料](https://docs.espressif.com/projects/esp-idf/en/v6.0/esp32p4/hw-reference/index.html)
 
 `check_asm`、`instruction_encoding`、`decode_instruction` にはXespv2p2対応のEspressif RISC-V binutilsが必要です。ESP-IDFのツールをPATHに置くか、`ESP32P4_TOOLCHAIN_BIN` に `riscv32-esp-elf-as` と `riscv32-esp-elf-objdump` のあるディレクトリを指定してください。`toolchain_status` または `--paths` で実際にプローブしたバージョンとパスを確認できます。`check_asm` は命令とラベルを受け付けます。
 

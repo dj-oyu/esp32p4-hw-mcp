@@ -14,7 +14,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-const version = "0.1.0"
+const version = "0.1.1"
 const trmURL = "https://www.espressif.com/sites/default/files/documentation/esp32-p4_technical_reference_manual_en.pdf"
 const trmHash = "450106914993dba38d84fb2717c2ba75380d5fa2885dcd08fd62479d3c3aec59"
 const idfRev = "8c19b156084a0753687347cca1f5355782893533"

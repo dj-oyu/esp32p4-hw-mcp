@@ -20,9 +20,6 @@ import (
 )
 
 var manualPages = sync.OnceValues(func() ([]string, error) {
-	if path := os.Getenv("ESP32P4_TRM_CORPUS"); path != "" {
-		return loadCorpus(path)
-	}
 	path := os.Getenv("ESP32P4_TRM_PDF")
 	if path == "" {
 		return nil, errors.New("set ESP32P4_TRM_PDF to the pinned TRM v1.0 PDF or ESP32P4_TRM_CORPUS to a generated corpus")
@@ -56,28 +53,109 @@ var manualPages = sync.OnceValues(func() ([]string, error) {
 	return strings.Split(strings.TrimSuffix(string(body), "\f"), "\f"), nil
 })
 
-func loadCorpus(path string) ([]string, error) {
+const manualPageCount = 3764
+
+// visitManual streams the compressed corpus so completed queries leave no page cache.
+func visitManual(ctx context.Context, first, last int, visit func(int, string)) error {
+	if first < 1 || last > manualPageCount || first > last {
+		return fmt.Errorf("Valid printed page numbers are 1 to %d.", manualPageCount)
+	}
+	path := os.Getenv("ESP32P4_TRM_CORPUS")
+	if path == "" {
+		pages, err := manualPages()
+		if err != nil {
+			return err
+		}
+		if last > len(pages) {
+			return errors.New("PDF page count differs from the pinned manual")
+		}
+		for page := first; page <= last; page++ {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			visit(page, pages[page-1])
+		}
+		return nil
+	}
+	return readCorpus(ctx, path, first, last, visit)
+}
+
+func readCorpus(ctx context.Context, path string, first, last int, visit func(int, string)) error {
 	f, err := os.Open(path)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer f.Close()
 	uncompressed, err := gzip.NewReader(f)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer uncompressed.Close()
-	var corpus struct {
-		Source string   `json:"source_sha256"`
-		Pages  []string `json:"pages"`
+	decoder := json.NewDecoder(io.LimitReader(uncompressed, 128<<20))
+	expect := func(want json.Delim) error {
+		got, err := decoder.Token()
+		if err != nil {
+			return err
+		}
+		if got != want {
+			return fmt.Errorf("expected corpus delimiter %q", want)
+		}
+		return nil
 	}
-	if err := json.NewDecoder(io.LimitReader(uncompressed, 128<<20)).Decode(&corpus); err != nil {
-		return nil, err
+	if err := expect('{'); err != nil {
+		return err
 	}
-	if corpus.Source != trmHash || len(corpus.Pages) != 3764 {
-		return nil, errors.New("corpus did not identify the pinned ESP32-P4 TRM v1.0")
+	source := ""
+	page := 0
+	var seenPages bool
+	for decoder.More() {
+		key, err := decoder.Token()
+		if err != nil {
+			return err
+		}
+		switch key {
+		case "source_sha256":
+			if err := decoder.Decode(&source); err != nil {
+				return err
+			}
+		case "pages":
+			if seenPages {
+				return errors.New("duplicate pages field in corpus")
+			}
+			seenPages = true
+			if err := expect('['); err != nil {
+				return err
+			}
+			for decoder.More() {
+				if err := ctx.Err(); err != nil {
+					return err
+				}
+				var body string
+				if err := decoder.Decode(&body); err != nil {
+					return err
+				}
+				page++
+				if page >= first && page <= last {
+					visit(page, body)
+				}
+			}
+			if err := expect(']'); err != nil {
+				return err
+			}
+		default:
+			return fmt.Errorf("unknown corpus field %q", key)
+		}
 	}
-	return corpus.Pages, nil
+	if err := expect('}'); err != nil {
+		return err
+	}
+	if _, err := decoder.Token(); err != io.EOF {
+		return errors.New("invalid trailing data in corpus")
+	}
+	if source != trmHash || page != manualPageCount {
+		return errors.New("corpus did not identify the pinned ESP32-P4 TRM v1.0")
+	}
+	return nil
 }
 
 type manualMatch struct {
@@ -85,40 +163,50 @@ type manualMatch struct {
 	excerpt     string
 }
 
-func corpusTool(_ context.Context, name string, a object) object {
+func corpusTool(ctx context.Context, name string, a object) object {
 	query := strings.Fields(strings.ToLower(str(a, "query")))
 	if name == "search_manual" && len(query) == 0 {
 		return object{"found": false, "reason": "Specify a nonempty query."}
 	}
-	pages, err := manualPages()
-	if err != nil {
-		return object{"found": false, "reason": err.Error()}
-	}
 	if name == "get_page" {
 		page := num(a, "page", 0)
-		if page < 1 || page > len(pages) {
-			return object{"found": false, "reason": fmt.Sprintf("Valid printed page numbers are 1 to %d.", len(pages))}
+		var body string
+		if err := visitManual(ctx, page, page, func(_ int, text string) { body = text }); err != nil {
+			return object{"found": false, "reason": err.Error()}
 		}
-		return object{"found": true, "text": strings.TrimSpace(pages[page-1]), "citation": cite(page)}
+		return object{"found": true, "text": strings.TrimSpace(body), "citation": cite(page)}
 	}
-	matches := []manualMatch{}
+	limit := min(30, max(1, num(a, "limit", 10)))
+	matches := make([]manualMatch, 0, limit)
+	total := 0
 	phrase := strings.Join(query, " ")
 	width := min(1000, max(1, num(a, "context_chars", 160)))
-	for index, body := range pages {
-		text := strings.Join(strings.Fields(body), " ")
+	err := visitManual(ctx, 1, manualPageCount, func(page int, body string) {
+		// Each term is a single word. Normalizing whitespace cannot introduce a new match.
+		rawFolded := strings.ToLower(body)
+		for _, term := range query {
+			if !strings.Contains(rawFolded, term) {
+				return
+			}
+		}
+		var normalized strings.Builder
+		normalized.Grow(len(body))
+		for part := range strings.FieldsSeq(body) {
+			if normalized.Len() != 0 {
+				normalized.WriteByte(' ')
+			}
+			normalized.WriteString(part)
+		}
+		text := normalized.String()
 		folded := strings.ToLower(text)
-		found := true
 		pos := 0
 		for _, term := range query {
-			at := strings.Index(folded, term)
-			if at < 0 {
-				found = false
-				break
-			}
-			pos = max(pos, at)
+			pos = max(pos, strings.Index(folded, term))
 		}
-		if !found {
-			continue
+		total++
+		score := strings.Count(folded, phrase)
+		if len(matches) == limit && score <= matches[limit-1].score {
+			return
 		}
 		if at := strings.Index(folded, phrase); at >= 0 {
 			pos = at
@@ -131,36 +219,40 @@ func corpusTool(_ context.Context, name string, a object) object {
 		for to < len(text) && text[to]&0xc0 == 0x80 {
 			to++
 		}
-		matches = append(matches, manualMatch{index + 1, strings.Count(folded, phrase), text[min(from, to):to]})
+		match := manualMatch{page, score, strings.Clone(text[min(from, to):to])}
+		if len(matches) < limit {
+			matches = append(matches, match)
+		} else {
+			matches[limit-1] = match
+		}
+		sort.SliceStable(matches, func(i, j int) bool { return matches[i].score > matches[j].score })
+	})
+	if err != nil {
+		return object{"found": false, "reason": err.Error()}
 	}
-	sort.SliceStable(matches, func(i, j int) bool { return matches[i].score > matches[j].score })
 	out := []object{}
-	for _, match := range matches[:min(len(matches), min(30, max(1, num(a, "limit", 10))))] {
+	for _, match := range matches {
 		out = append(out, object{"citation": cite(match.page), "excerpt": match.excerpt})
 	}
-	return object{"found": len(matches) > 0, "total": len(matches), "matches": out}
+	return object{"found": total > 0, "total": total, "matches": out}
 }
 
 var heading = regexp.MustCompile(`(?m)^[ \t]*4\.7\.2\.\d+[ \t]+(ESP\.[A-Z0-9.]+)[ \t]*$`)
 var sectionHeader = regexp.MustCompile(`(?m)^[ \t]*(Description|Operation|Schedule|Format|Operands[ \t]+Use[ \t]+Def)[ \t]*$`)
 
-func instructionText(_ context.Context, row object) object {
-	pages, err := manualPages()
-	if err != nil {
-		return object{"available": false, "reason": err.Error()}
-	}
+func instructionText(ctx context.Context, row object) object {
 	start, end := num(row, "page", 0), num(row, "last_page", 0)
-	if start < 1 || end > len(pages) || end < start {
-		return object{"available": false, "reason": "Instruction pages unavailable."}
-	}
 	var text strings.Builder
-	for _, page := range pages[start-1 : end] {
+	err := visitManual(ctx, start, end, func(_ int, page string) {
 		for _, line := range strings.Split(page, "\n") {
 			t := strings.TrimSpace(line)
 			if !strings.HasPrefix(t, "Chapter 4") && !strings.HasPrefix(t, "Espressif Systems") && !strings.HasPrefix(t, "Submit Documentation Feedback") {
 				text.WriteString(line + "\n")
 			}
 		}
+	})
+	if err != nil {
+		return object{"available": false, "reason": err.Error()}
 	}
 	body := text.String()
 	for _, p := range heading.FindAllStringSubmatchIndex(body, -1) {
