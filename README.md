@@ -27,6 +27,12 @@ MCPクライアントは、stdioサーバーとしてバイナリの絶対パス
 
 [設定例](deploy/esp32p4-hw.json)をノードエージェントの conf.d に置きます。バイナリは設定の command に記載したパスへ配置します。TRMコーパスとP4 binutilsを使う場合は、env に ESP32P4_TRM_CORPUS と ESP32P4_TOOLCHAIN_BIN の絶対パスを指定します。Espressif crosstool-NG 16.1.0では、Xespv2p2用バックエンドの as-xespv2p2 と objdump-xespv2p2 を、それぞれ riscv32-esp-elf-as と riscv32-esp-elf-objdump の名前で配置する構成でも動作します。
 
+## アイドル時のメモリ回収
+
+ツール呼び出しやリソース取得が終わって30秒間操作がなければ、復元可能な命令・レジスタ索引とPDF本文のキャッシュを解放し、未使用のGoヒープを一度だけOSへ返します。MCPの接続は保持し、次の要求でデータを読み直します。Gatewayのpingやツール一覧取得はこの判定を延長しません。
+
+環境変数 `ESP32P4_IDLE_AFTER` で間隔を変更できます（例 `1m`、`0` で無効化）。本文を頻繁に検索する常駐環境では、ページ単位で読める圧縮コーパスを利用できます。
+
 ## 検索と照合
 
 | 調べたいこと | 呼び出し例 |

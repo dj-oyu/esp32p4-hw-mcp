@@ -7,14 +7,17 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"runtime/debug"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-const version = "0.1.1"
+const version = "0.1.2"
 const trmURL = "https://www.espressif.com/sites/default/files/documentation/esp32-p4_technical_reference_manual_en.pdf"
 const trmHash = "450106914993dba38d84fb2717c2ba75380d5fa2885dcd08fd62479d3c3aec59"
 const idfRev = "8c19b156084a0753687347cca1f5355782893533"
@@ -38,6 +41,7 @@ type reference struct {
 }
 
 type service struct {
+	dataMu       sync.Mutex
 	ref          reference
 	instructions map[string]object
 	audit        object
@@ -45,20 +49,44 @@ type service struct {
 }
 
 func newService() (*service, error) {
-	s := &service{instructions: map[string]object{}}
-	if err := json.Unmarshal(trmJSON, &s.ref); err != nil {
-		return nil, err
-	}
-	if err := json.Unmarshal(auditJSON, &s.audit); err != nil {
-		return nil, err
-	}
+	s := &service{}
 	if err := json.Unmarshal(toolJSON, &s.tools); err != nil {
 		return nil, err
 	}
-	for _, row := range s.ref.Instructions {
-		s.instructions[str(row, "name")] = row
+	if err := s.loadData(); err != nil {
+		return nil, err
 	}
 	return s, nil
+}
+
+func (s *service) loadData() error {
+	s.dataMu.Lock()
+	defer s.dataMu.Unlock()
+	if s.instructions != nil {
+		return nil
+	}
+	var ref reference
+	var audit object
+	if err := json.Unmarshal(trmJSON, &ref); err != nil {
+		return err
+	}
+	if err := json.Unmarshal(auditJSON, &audit); err != nil {
+		return err
+	}
+	instructions := make(map[string]object, len(ref.Instructions))
+	for _, row := range ref.Instructions {
+		instructions[str(row, "name")] = row
+	}
+	s.ref, s.audit, s.instructions = ref, audit, instructions
+	return nil
+}
+
+func (s *service) releaseIdleMemory() {
+	s.dataMu.Lock()
+	s.ref, s.audit, s.instructions = reference{}, nil, nil
+	s.dataMu.Unlock()
+	clearManualPDF()
+	debug.FreeOSMemory()
 }
 
 func str(o object, key string) string {
@@ -331,9 +359,22 @@ func (s *service) call(ctx context.Context, name string, a object) object {
 	}
 }
 
-func (s *service) server() *mcp.Server {
+func (s *service) server(idle *idleReclaimer) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{Name: "esp32p4-hw-mcp", Version: version},
 		&mcp.ServerOptions{Instructions: "ESP32-P4 reference for Xespv2p2, media blocks and MMIO. Cite the TRM page or binutils provenance."})
+	server.AddReceivingMiddleware(func(next mcp.MethodHandler) mcp.MethodHandler {
+		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+			switch method {
+			case "tools/call", "resources/read":
+				idle.begin()
+				defer idle.end()
+				if err := s.loadData(); err != nil {
+					return nil, err
+				}
+			}
+			return next(ctx, method, req)
+		}
+	})
 	for _, tool := range s.tools {
 		mcp.AddTool(server, tool, func(ctx context.Context, req *mcp.CallToolRequest, args object) (*mcp.CallToolResult, object, error) {
 			return nil, s.call(ctx, req.Params.Name, args), nil
@@ -389,7 +430,13 @@ func main() {
 			err = json.NewEncoder(os.Stdout).Encode(object{"data": "embedded", "pdf": os.Getenv("ESP32P4_TRM_PDF"), "corpus": os.Getenv("ESP32P4_TRM_CORPUS"),
 				"timing_capture": os.Getenv("ESP32P4_TIMING_LOG"), "toolchain": binutilsStatus()})
 		default:
-			err = s.server().Run(context.Background(), &mcp.StdioTransport{})
+			var after time.Duration
+			after, err = idleAfter()
+			if err == nil {
+				idle := newIdleReclaimer(after, s.releaseIdleMemory)
+				err = s.server(idle).Run(context.Background(), &mcp.StdioTransport{})
+				idle.close()
+			}
 		}
 	}
 	if err != nil {

@@ -19,7 +19,31 @@ import (
 	"time"
 )
 
-var manualPages = sync.OnceValues(func() ([]string, error) {
+var pdfPages struct {
+	sync.Mutex
+	pages []string
+}
+
+func manualPages() ([]string, error) {
+	pdfPages.Lock()
+	defer pdfPages.Unlock()
+	if pdfPages.pages == nil {
+		pages, err := readManualPDF()
+		if err != nil {
+			return nil, err
+		}
+		pdfPages.pages = pages
+	}
+	return pdfPages.pages, nil
+}
+
+func clearManualPDF() {
+	pdfPages.Lock()
+	defer pdfPages.Unlock()
+	pdfPages.pages = nil
+}
+
+func readManualPDF() ([]string, error) {
 	path := os.Getenv("ESP32P4_TRM_PDF")
 	if path == "" {
 		return nil, errors.New("set ESP32P4_TRM_PDF to the pinned TRM v1.0 PDF or ESP32P4_TRM_CORPUS to a generated corpus")
@@ -51,7 +75,7 @@ var manualPages = sync.OnceValues(func() ([]string, error) {
 		return nil, fmt.Errorf("read TRM with pdftotext: %w", err)
 	}
 	return strings.Split(strings.TrimSuffix(string(body), "\f"), "\f"), nil
-})
+}
 
 const manualPageCount = 3764
 
